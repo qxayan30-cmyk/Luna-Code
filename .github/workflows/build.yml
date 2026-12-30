@@ -1,0 +1,41 @@
+name: Build Luna Code
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip source
+        run: unzip -o luna-code-phase1.zip && ls luna-code
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Accept SDK licences
+        run: yes | sdkmanager --licenses > /dev/null || true
+      - name: Build debug APK
+        working-directory: luna-code
+        run: chmod +x gradlew && ./gradlew assembleDebug --stacktrace
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp luna-code/app/build/outputs/apk/debug/app-debug.apk out/LunaCode-debug.apk
+          sha256sum out/LunaCode-debug.apk | tee out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LunaCode-debug
+          path: out/
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Luna Code build ${{ github.run_number }}
+          files: |
+            out/LunaCode-debug.apk
+            out/sha256.txt
